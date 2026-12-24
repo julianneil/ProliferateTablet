@@ -44,10 +44,9 @@ final class Memory {
         return usedNow() + need < limit;
     }
 
-    /** Most seats a game can have on this heap (live heap measured now); Integer.MAX_VALUE on the PC. */
+    /** Advisory estimate for the Android status poll. Only roomForGame should collect before admission. */
     static int maxSeats() {
         if (!smallHeap()) return Integer.MAX_VALUE;
-        System.gc();
         long room = maxHeap() * 9 / 10 - usedNow();
         return (int) Math.max(0, Math.min(8, room / PER_SEAT));
     }

@@ -20,55 +20,49 @@ import java.util.zip.ZipInputStream;
 /**
  * First start and after each update (docs/ANDROID-PLAN.md 3.5): the APK's assets/forge-res.zip and assets/web.zip go to
  * files/forge/res and files/web. Each is unpacked into a ".new" folder first and then renamed over the old one, so a
- * half-unpacked folder is never used; files/.content (a copy of assets/content.properties) is written last. Forge's
+ * half-unpacked folder is never used. Each folder carries its own content ID. Forge's
  * profile and cache (files/forge/data, files/forge/cache) and the player's files (files/user) are never touched.
  */
 final class Unpacker {
     private Unpacker() {}
 
-    private static String bundled(Context c) throws IOException {
-        try (InputStream in = c.getAssets().open("content.properties")) {
-            Properties p = new Properties();
-            p.load(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
-            return p.getProperty("id", "") + "|" + p.getProperty("version", "");
-        }
-    }
-
-    private static File marker(Context c) {
-        return new File(c.getFilesDir(), ".content");
-    }
-
-    static boolean needed(Context c) {
-        try {
-            File m = marker(c);
-            if (!m.isFile() || !new File(c.getFilesDir(), "forge/res").isDirectory() || !new File(c.getFilesDir(), "web/app").isDirectory()) return true;
-            String have = new String(readAll(new java.io.FileInputStream(m)), StandardCharsets.UTF_8).trim();
-            return !have.equals(bundled(c));
-        } catch (IOException e) {
-            return true;
-        }
-    }
-
-    static void unpack(Context c, IntConsumer percent) throws IOException {
-        long t0 = System.currentTimeMillis();
+    /** Check archives independently. A version bump or a new web UI need not reinstall Forge. */
+    static void update(Context c, IntConsumer percent) throws IOException {
+        long t0 = android.os.SystemClock.elapsedRealtime();
         File files = c.getFilesDir();
         AssetManager am = c.getAssets();
-        String id = bundled(c);
-        marker(c).delete();
-        long total = size(am, "forge-res.zip") + size(am, "web.zip");
+        Properties ids = new Properties();
+        try (InputStream in = am.open("content.properties")) { ids.load(in); }
+        File forge = new File(files, "forge");
+        String forgeId = ids.getProperty("forge-res.zip");
+        String webId = ids.getProperty("web.zip");
+        boolean res = changed(new File(forge, "res"), "cardsfolder/cardsfolder.zip", forgeId);
+        boolean web = changed(new File(files, "web"), "app/index.html", webId);
+        if (!res && !web) return;
+        percent.accept(0);
+        long total = (res ? size(am, "forge-res.zip") : 0) + (web ? size(am, "web.zip") : 0);
         long[] done = { 0 };
-        int[] last = { -1 };
+        int[] last = { 0 };
         IntConsumer progress = n -> {
             done[0] += n;
             int pct = total <= 0 ? 0 : (int) Math.min(99, done[0] * 100 / total);
             if (pct != last[0]) { last[0] = pct; percent.accept(pct); }
         };
-        int forgeFiles = unzipSwap(am, "forge-res.zip", new File(files, "forge"), "res", progress);
-        int webFiles = unzipSwap(am, "web.zip", files, "web", progress);
-        try (OutputStream o = new FileOutputStream(marker(c))) { o.write(id.getBytes(StandardCharsets.UTF_8)); }
+        int forgeFiles = res ? unzipSwap(am, "forge-res.zip", forge, "res", forgeId, progress) : 0;
+        int webFiles = web ? unzipSwap(am, "web.zip", files, "web", webId, progress) : 0;
         percent.accept(100);
         Log.i(Engine.TAG, "Unpacked " + forgeFiles + " Forge files and " + webFiles + " web files in "
-                + (System.currentTimeMillis() - t0) + " ms");
+                + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");
+    }
+
+    private static boolean changed(File dir, String required, String id) throws IOException {
+        if (id == null || id.isEmpty()) throw new IOException("Missing content ID for " + dir.getName());
+        if (!new File(dir, required).isFile()) return true;
+        try (InputStream in = new java.io.FileInputStream(new File(dir, ".content"))) {
+            return !id.equals(new String(readAll(in), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return true;
+        }
     }
 
     /** Copies the APK's decks-seed/ into decks/ once (the first start), like the PC app's first start. */
@@ -97,7 +91,7 @@ final class Unpacker {
     }
 
     /** Unzips assets/zipName into parent/dir.new, then replaces parent/dir with it. */
-    private static int unzipSwap(AssetManager am, String zipName, File parent, String dir, IntConsumer progress) throws IOException {
+    private static int unzipSwap(AssetManager am, String zipName, File parent, String dir, String id, IntConsumer progress) throws IOException {
         File target = new File(parent, dir);
         File fresh = new File(parent, dir + ".new");
         File old = new File(parent, dir + ".old");
@@ -124,8 +118,14 @@ final class Unpacker {
                 count++;
             }
         }
+        try (OutputStream out = new FileOutputStream(new File(fresh, ".content"))) {
+            out.write(id.getBytes(StandardCharsets.UTF_8));
+        }
         if (target.exists() && !target.renameTo(old)) throw new IOException("cannot move " + target);
-        if (!fresh.renameTo(target)) throw new IOException("cannot move " + fresh);
+        if (!fresh.renameTo(target)) {
+            if (old.exists() && !old.renameTo(target)) Log.w(Engine.TAG, "Cannot restore " + target);
+            throw new IOException("cannot move " + fresh);
+        }
         deleteTree(old);
         return count;
     }

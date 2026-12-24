@@ -51,10 +51,11 @@ async function scryJson(path, t) {
 
 function imageOf(j, name, version) {
   if (!j) return null;
-  if (j.image_uris && j.image_uris[version]) return j.image_uris[version];
+  const uri = images => images?.[version] || (version === 'small' && images?.normal) || null;
+  if (uri(j.image_uris)) return uri(j.image_uris);
   const faces = j.card_faces || [];
   const f = faces.find(x => x.name === name && x.image_uris) || faces.find(x => x.image_uris);
-  return (f && f.image_uris && f.image_uris[version]) || null;
+  return uri(f?.image_uris);
 }
 
 // #36: the server answers 204 No Content for a card it has no local picture of (a 404 used to put an error in the
@@ -106,7 +107,7 @@ function tokenMatches(j, c) {
 }
 async function resolveToken(c, version, t) {
   const name = tokenName(c.name);
-  if (version === 'normal' && c.imageKey && (picDead < 6 || picOk)) {   // Forge's own token picture, by its image key
+  if (version !== 'art_crop' && c.imageKey && (picDead < 6 || picOk)) {   // Forge's own token picture, by its image key
     const u = apiUrl(`/pic?token=${encodeURIComponent(c.imageKey)}`);
     if (await probeLocal(u)) { picOk++; picDead = 0; return u; }
     picDead++;
@@ -154,7 +155,7 @@ async function resolve(c, version, t) {
 async function resolveExact(c, version, t) {
   if (c.scriptToken) return resolveToken(c, version, t);
   // 1. the local image cache (full card images only), one origin, one try
-  if (version === 'normal' && c.set && (picDead < 6 || picOk)) {
+  if (version !== 'art_crop' && c.set && (picDead < 6 || picOk)) {
     const u = apiUrl(`/pic?set=${encodeURIComponent(c.set)}&name=${encodeURIComponent(c.name)}&art=${c.art || ''}`);
     if (await probeLocal(u)) { picOk++; picDead = 0; return u; }
     picDead++;
@@ -181,7 +182,7 @@ async function resolveRetry(c, version) {
   }
 }
 
-/** Resolve the image URL for a card ({name, set?, collectorNumber?, art?}); null if none. version: normal | art_crop. */
+/** Resolve the image URL for a card ({name, set?, collectorNumber?, art?}); null if none. version: small | normal | art_crop. */
 export function imageUrl(card, version = 'normal') {
   // R15 live-owner: a hidden card has no picture (it asked Scryfall for "(hidden)": a 404 in the console)
   if (!card || !card.name || /^\(hidden( card)?\)$/i.test(card.name)) return Promise.resolve(null);
@@ -200,7 +201,7 @@ export function imageUrl(card, version = 'normal') {
 
 /**
  * A card picture element: a text frame at once, the image fades in when it arrives.
- * opts.width (px) sets --w; opts.version (normal | art_crop).
+ * opts.width (px) sets --w; opts.version (small | normal | art_crop).
  */
 export function cardImage(card, opts = {}) {
   const box = document.createElement('div');

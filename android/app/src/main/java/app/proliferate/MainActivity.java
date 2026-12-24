@@ -19,6 +19,7 @@ import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -122,6 +123,11 @@ public class MainActivity extends Activity implements Engine.Listener {
             }
             case READY -> { if (web == null) openWeb(); }
             case FAILED -> {
+                if (web != null) {
+                    closeReport();
+                    releaseWeb();
+                    showSplash();
+                }
                 bar.setVisibility(View.GONE);
                 status.setText(getString(R.string.start_failed, detail));
             }
@@ -136,7 +142,6 @@ public class MainActivity extends Activity implements Engine.Listener {
         cm.setAcceptCookie(true);
         // the launch secret (AndroidHttpFront refuses /api/ without it); cookies are per host, not per port
         cm.setCookie("http://127.0.0.1:" + engine.port(), "pl_key=" + engine.secret + "; Path=/; SameSite=Strict");
-        cm.flush();
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(6, 8, 15));
@@ -154,6 +159,24 @@ public class MainActivity extends Activity implements Engine.Listener {
         web.addJavascriptInterface(new HostBridge(), "ProliferateHost");
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.w(Engine.TAG, "Web renderer lost, crashed=" + detail.didCrash());
+                if (view == web) {
+                    closeReport();
+                    releaseWeb();
+                    // Keep the running Forge instance. Don't loop on a crashing page.
+                    showSplash();
+                    bar.setVisibility(View.GONE);
+                    status.setText(R.string.renderer_lost);
+                    status.setOnClickListener(v -> {
+                        v.setOnClickListener(null);
+                        if (!isFinishing() && !isDestroyed() && web == null) openWeb();
+                    });
+                }
+                return true;
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (isReport(request.getUrl())) {   // R24 final: a report link without a new window: the report view too
                     openReport(request.getUrl().toString());
@@ -164,6 +187,7 @@ public class MainActivity extends Activity implements Engine.Listener {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                pageLoaded = false;
                 if (immersive) {   // R28: a reload / another page never stays fullscreen (the table turns it on again)
                     immersive = false;
                     applyImmersive();
@@ -186,6 +210,13 @@ public class MainActivity extends Activity implements Engine.Listener {
                 WebView probe = new WebView(MainActivity.this);
                 probe.setWebViewClient(new WebViewClient() {
                     private boolean routed;
+
+                    @Override
+                    public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                        if (!routed) v.destroy();
+                        routed = true;
+                        return true;
+                    }
 
                     private void route(WebView v, Uri u) {
                         if (routed) return;
@@ -220,14 +251,20 @@ public class MainActivity extends Activity implements Engine.Listener {
                 pickCallback = callback;
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");   // .txt / .dck / .dec: phones label deck files differently
-                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "text/*", "application/octet-stream" });
+                // Play setup now accepts a rival picture as well as the library's deck lists.
+                String[] accept = params.getAcceptTypes();
+                if (accept.length == 1 && "image/*".equals(accept[0])) {
+                    i.setType("image/*");
+                } else {
+                    i.setType("*/*");   // .txt / .dck / .dec: providers label deck files differently
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "text/*", "application/octet-stream" });
+                }
                 try {
                     startActivityForResult(i, PICK_FILE);
                 } catch (ActivityNotFoundException e) {
                     pickCallback = null;
                     callback.onReceiveValue(null);
-                    return false;
+                    return true;
                 }
                 return true;
             }
@@ -302,6 +339,12 @@ public class MainActivity extends Activity implements Engine.Listener {
         s.setDisplayZoomControls(false);
         s.setTextZoom(100);
         report.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == report) closeReport();
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return openOutside(request.getUrl());
@@ -557,8 +600,9 @@ public class MainActivity extends Activity implements Engine.Listener {
             moveTaskToBack(true);
             return;
         }
-        web.evaluateJavascript("(function(){try{return !!(window.proliferateBack&&window.proliferateBack());}catch(e){return false;}})()", r -> {
-            if ("true".equals(r)) return;
+        WebView current = web;
+        current.evaluateJavascript("(function(){try{return !!(window.proliferateBack&&window.proliferateBack());}catch(e){return false;}})()", r -> {
+            if (web != current || "true".equals(r)) return;
             if (web.canGoBack()) web.goBack();
             else moveTaskToBack(true);
         });
@@ -587,11 +631,24 @@ public class MainActivity extends Activity implements Engine.Listener {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
         }
         closeReport();
+        releaseWeb();
+        super.onDestroy();
+    }
+
+    private void releaseWeb() {
+        pageLoaded = false;
+        if (pickCallback != null) {
+            pickCallback.onReceiveValue(null);
+            pickCallback = null;
+        }
+        if (immersive) {
+            immersive = false;
+            applyImmersive();
+        }
         if (web != null) {
             root.removeView(web);
             web.destroy();
             web = null;
         }
-        super.onDestroy();
     }
 }

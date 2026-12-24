@@ -1621,6 +1621,11 @@ button.tw-stat:hover { border-color: var(--t-dim); }
 /* board cards: a press is a tap, a long press (preview) or a drag (block / play), never a page pan */
 .tw-table.tw-touch .tw-field .tw-card, .tw-table.tw-touch .tw-opp-cmd .tw-card, .tw-table.tw-touch .tw-me-cmd .tw-card { touch-action: none; }
 .tw-table.tw-touch .tw-hand > .tw-card { touch-action: pan-x; }   /* sideways scrolls the hand, upwards drags a card onto the board */
+/* Wide touch table. Preserve the tray's left inset when other zones are playable. */
+html.tablet .tw-table.tw-touch:not(.tw-m) .tw-hand { padding-bottom: 4px; }
+html.tablet .tw-table.tw-touch:not(.tw-m) .tw-hand > .tw-card { transform: none; }
+html.tablet .tw-table.tw-touch:not(.tw-m) button.tw-zone { min-width: 44px; min-height: 44px; }
+html.tablet .tw-table.tw-touch:not(.tw-m) .tw-me-main { overflow-y: auto; overscroll-behavior: contain; }
 /* the long-press preview stays until the next tap; its Details button opens the full panel (the right-click panel) */
 .tw-preview.tw-prev-touch { pointer-events: auto; }
 .tw-prev-more { display: none; }

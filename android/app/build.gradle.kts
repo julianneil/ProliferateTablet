@@ -1,7 +1,7 @@
 // Proliferate for Android: the app module (docs/ANDROID-PLAN.md 5.2).
 //
 // The bridge (bridge/src) and Forge come from the PC build, nothing is ported to Gradle:
-//   compileBridge/bridgeJar  javac on bridge/src (minus the 4 desktop CLI tools) -> build/bridge/bridge.jar
+//   compileBridge/bridgeJar  javac on bridge/src (including launcher helpers used by the shared server) -> build/bridge/bridge.jar
 //   Forge                    engine/forge/forge-{core,game,ai,gui}/target/*.jar (java bridge/Launcher.java setup builds them)
 //                            + their Maven dependencies below, same versions as Forge's poms (not forge-gui-desktop: Swing)
 //   packContent              assets: forge-res.zip (engine/forge/forge-run/res minus music, skins, sound, card-name
@@ -14,11 +14,9 @@
 // links registered, and the APK named Proliferate-<version>-android-friends.apk. Same application id and the same
 // release signing for both (the signing file above is only read, never changed).
 
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.Properties
-import java.util.zip.CRC32
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
@@ -127,10 +125,10 @@ if (friends) {
 
 val bridgeClasses = layout.buildDirectory.dir("bridge/classes")
 val compileBridge = tasks.register<JavaCompile>("compileBridge") {
-    description = "Compiles bridge/src for the app (without the desktop-only command-line tools)."
+    description = "Compiles bridge/src for the app (including storage diagnostics from ProliferateMain)."
     source = fileTree(File(repo, "bridge/src")) {
         include("**/*.java")
-        exclude("mtgar/bridge/ProliferateMain.java", "mtgar/bridge/ScriptedGame.java",
+        exclude("mtgar/bridge/ScriptedGame.java",
             "mtgar/bridge/SnapshotGame.java", "mtgar/bridge/Client.java")
     }
     // the desktop jar only to compile (LiveGame names forge.GuiDesktop, never used on the phone: Platform.setForgeGui)
@@ -164,130 +162,67 @@ val bridgeJar = tasks.register<Jar>("bridgeJar") {
     isReproducibleFileOrder = true
 }
 
-// ---------------------------------------------------------------------------------------------------- Forge patches
-
-// R22 artsweep: Forge sources fixed for Android (calls a phone does not have, e.g. Matcher.replaceAll(Function), API 34)
-// are compiled here and replace their classes in forge-game's jar for the APK. The PC keeps Forge's jars; they get the
-// same source at their next Forge build (the fix is the same behaviour on the PC).
-val forgePatchSources = listOf("forge-game/src/main/java/forge/game/ability/effects/SacrificeEffect.java")
-val compileForgePatches = tasks.register<JavaCompile>("compileForgePatches") {
-    description = "Compiles the Forge sources patched for Android (R22 artsweep)."
-    source = files(forgePatchSources.map { File(forgeDir, it) }).asFileTree
-    classpath = files(forgeDesktopJar)
-    destinationDirectory.set(layout.buildDirectory.dir("forge-patches/classes"))
-    sourceCompatibility = "17"
-    targetCompatibility = "17"
-    options.encoding = "UTF-8"
-    options.release.set(17)
-    options.compilerArgs.add("-nowarn")
-}
-val forgeGamePatched = tasks.register<Jar>("forgeGamePatched") {
-    description = "forge-game's jar with the classes of forgePatchSources replaced (R22 artsweep)."
-    dependsOn(compileForgePatches)
-    from(zipTree(forgeJar("forge-game"))) {
-        for (src in forgePatchSources) {
-            val cls = src.substringAfter("/src/main/java/").removeSuffix(".java")
-            exclude("$cls.class", "$cls\$*.class")
-        }
+// The launcher applies engine/patches before Maven compiles forge-game. Use that jar directly.
+// Two independent inputs keep a frontend edit from re-reading every Forge file.
+val forgeContent = tasks.register<Zip>("forgeContent") {
+    from(File(forgeDir, "forge-run/res")) {
+        exclude("music/**", "skins/**", "sound/**", "**/_cardsync/**", "**/cardsync-check.json", "languages/**/cardnames-*")
     }
-    from(compileForgePatches.flatMap { it.destinationDirectory })
-    archiveFileName.set("forge-game-patched.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("forge-patches"))
+    archiveFileName.set("forge-res.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("content"))
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
+    includeEmptyDirs = false
+}
+val webContent = tasks.register<Zip>("webContent") {
+    from(File(repo, "bridge/web")) {
+        exclude("app/table/fixtures/**", "**/standalone.html", "**/preview.html")
+    }
+    archiveFileName.set("web.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("content"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    includeEmptyDirs = false
 }
 
-// ---------------------------------------------------------------------------------------------------- the content
-
-/** Packs the card database and the web app into assets (plan 3.5). Deterministic: same files = same zips = no re-unpack. */
 abstract class PackContent : DefaultTask() {
-    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val forgeRes: DirectoryProperty
-    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val web: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val archives: ConfigurableFileCollection
     @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val seedDeck: RegularFileProperty
-    @get:Input abstract val appVersion: Property<String>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
-    private val fixedTime = 1767225600000L   // 2026-01-01: fixed entry times
-
-    @TaskAction
-    fun pack() {
+    @TaskAction fun pack() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
-        val res = forgeRes.get().asFile
-        // as tools/package-app.ps1: no desktop music / Swing skins / card-name translations / this PC's card-update state;
-        // also no Forge sounds (the web app has its own)
-        val resZip = File(out, "forge-res.zip")
-        zip(res, resZip) { rel ->
-            val top = rel.substringBefore('/')
-            val name = rel.substringAfterLast('/')
-            !(top == "music" || top == "skins" || top == "sound" || rel.contains("/_cardsync/") || rel.startsWith("_cardsync/")
-                || name == "cardsync-check.json" || (top == "languages" && name.startsWith("cardnames-")))
-        }
-        val webZip = File(out, "web.zip")
-        zip(web.get().asFile, webZip) { rel ->
-            !(rel.startsWith("app/table/fixtures/") || rel.substringAfterLast('/') == "standalone.html"
-                || rel.substringAfterLast('/') == "preview.html")
-        }
-        val seeds = File(out, "decks-seed")
-        seeds.mkdirs()
-        seedDeck.get().asFile.copyTo(File(seeds, seedDeck.get().asFile.name), overwrite = true)
-        val md = MessageDigest.getInstance("SHA-256")
-        for (f in listOf(resZip, webZip)) f.inputStream().use { i ->
-            val buf = ByteArray(1 shl 16)
-            while (true) { val k = i.read(buf); if (k < 0) break; md.update(buf, 0, k) }
-        }
-        val id = md.digest().joinToString("") { "%02x".format(it) }.substring(0, 32)
-        File(out, "content.properties").writeText("# Proliferate: what the APK carries (Unpacker compares it with files/.content)\n"
-            + "version=${appVersion.get()}\nid=$id\nforgeRes=${resZip.length()}\nweb=${webZip.length()}\n")
-        logger.lifecycle("packContent: forge-res.zip ${resZip.length() / 1024 / 1024} MB, web.zip ${webZip.length() / 1024 / 1024} MB, id $id")
-    }
-
-    private fun zip(dir: File, target: File, keep: (String) -> Boolean) {
-        val files = dir.walkTopDown().filter { it.isFile }
-            .map { it to it.relativeTo(dir).path.replace('\\', '/') }
-            .filter { keep(it.second) }.sortedBy { it.second }.toList()
-        ZipOutputStream(target.outputStream().buffered(1 shl 16)).use { z ->
-            z.setLevel(6)
-            for ((f, rel) in files) {
-                val e = ZipEntry(rel)
-                e.time = fixedTime
-                val bytes = f.readBytes()
-                if (rel.endsWith(".zip") || rel.endsWith(".mp3") || rel.endsWith(".ogg") || rel.endsWith(".png")
-                    || rel.endsWith(".jpg") || rel.endsWith(".webp") || rel.endsWith(".woff2")) {
-                    e.method = ZipEntry.STORED   // already compressed
-                    e.size = bytes.size.toLong()
-                    e.compressedSize = bytes.size.toLong()
-                    e.crc = CRC32().also { it.update(bytes) }.value
-                }
-                z.putNextEntry(e)
-                z.write(bytes)
-                z.closeEntry()
+        val manifest = StringBuilder()
+        for (archive in archives.files.sortedBy { it.name }) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val dest = out.resolve(archive.name)
+            archive.inputStream().use { input ->
+                DigestOutputStream(dest.outputStream(), digest).use { input.copyTo(it, 65536) }
             }
+            val id = digest.digest().joinToString("") { "%02x".format(it) }
+            manifest.appendLine("${archive.name}=$id")
         }
+        out.resolve("content.properties").writeText(manifest.toString())
+        val seed = seedDeck.get().asFile
+        seed.copyTo(out.resolve("decks-seed/${seed.name}"))
     }
 }
 
 val packContent = tasks.register<PackContent>("packContent") {
-    forgeRes.set(File(forgeDir, "forge-run/res"))
-    web.set(File(repo, "bridge/web"))
+    archives.from(forgeContent.flatMap { it.archiveFile }, webContent.flatMap { it.archiveFile })
     seedDeck.set(File(repo, "my-decks/example-mutant-menace.txt"))
-    appVersion.set(appVersionText)
     outputDir.set(layout.buildDirectory.dir("generated/proliferate-assets"))
 }
-
 androidComponents {
-    onVariants { v ->
-        v.sources.assets?.addGeneratedSourceDirectory(packContent, PackContent::outputDir)
-    }
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(packContent, PackContent::outputDir) }
 }
 
-// ---------------------------------------------------------------------------------------------------- dependencies
 
 dependencies {
     implementation(files(layout.buildDirectory.file("bridge/bridge.jar")).builtBy(bridgeJar))
-    implementation(files(forgeJar("forge-core"), forgeJar("forge-ai"), forgeJar("forge-gui")))
-    implementation(files(layout.buildDirectory.file("forge-patches/forge-game-patched.jar")).builtBy(forgeGamePatched))   // R22 artsweep
+    implementation(files(forgeJar("forge-core"), forgeJar("forge-game"), forgeJar("forge-ai"), forgeJar("forge-gui")))
     // Forge's own dependencies (engine/forge/*/pom.xml), same versions
     implementation("com.google.guava:guava:33.3.1-android")
     implementation("org.apache.commons:commons-lang3:3.18.0")

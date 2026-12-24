@@ -3156,7 +3156,11 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // R6 QA (audit gap 5): Settings → Card size (app.settings cardSize) scales your hand: Small .85, Medium 1, Large 1.2
     const k = handScale();
     let cw = Math.max(70 * k, Math.min(136 * k, m.rw * 0.074 * k, (H - 6) / CH * 1.02 * k));
-    const step = n > 1 ? Math.min(5, 28 / n) : 0;
+    // A finger can't hover to lift the ends of the desktop fan above the screen edge.
+    // Keep the wide board, tray and hand navigation, with a flat row on touch tablets.
+    const tablet = device.tablet && device.touch;
+    if (tablet) cw = Math.min(136 * k, m.rw * .095 * k, Math.max(52, (H - 18) / CH));
+    const step = n > 1 && !tablet ? Math.min(5, 28 / n) : 0;
     const maxAng = step * mid * Math.PI / 180;
     // the outer cards swing out around a point below the hand: keep that swing inside too
     const swing = cw * CH * 1.3 * Math.sin(maxAng) + cw * (1 - Math.cos(maxAng)) / 2;
@@ -3165,8 +3169,8 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     // 0.3.3 (fb-0051): a hand past ten cards shrank to 56 px cards with 22 px slivers, unreadable. It keeps its card size and
     // shows at least 46 px of each card (the name's start, the cost of the next); what does not fit is scrolled to, with a
     // button and a count at each end
-    const big = n > 10, STRIP = big ? Math.round(46 * k) : 22;
-    if (!big && n > 1 && ov > cw * 0.62) {               // too crowded: shrink the cards so at least 38% of each shows
+    const big = n > 10, STRIP = tablet ? Math.max(48, cw / 2) : big ? Math.round(46 * k) : 22;
+    if (!tablet && !big && n > 1 && ov > cw * 0.62) {   // too crowded: shrink the cards so at least 38% of each shows
       cw = Math.max(56, usable / (n * 0.38 + 0.62));
       ov = Math.max(cw * 0.14, (n * cw - usable) / (n - 1));
     }

@@ -4630,10 +4630,18 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     }
 
     public final int getTempPowerBoost() {
-        return forge.util.BigNum.clamp(boostPT.values().stream().mapToLong(Pair::getLeft).sum());
+        long sum = 0;
+        for (final Pair<Integer, Integer> boost : boostPT.values()) {
+            sum += boost.getLeft();
+        }
+        return forge.util.BigNum.clamp(sum);
     }
     public final int getTempToughnessBoost() {
-        return forge.util.BigNum.clamp(boostPT.values().stream().mapToLong(Pair::getRight).sum());
+        long sum = 0;
+        for (final Pair<Integer, Integer> boost : boostPT.values()) {
+            sum += boost.getRight();
+        }
+        return forge.util.BigNum.clamp(sum);
     }
 
     public void addPTBoost(final int power, final int toughness, final long timestamp, final long staticId) {

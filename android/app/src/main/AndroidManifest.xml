@@ -17,6 +17,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Proliferate"
         android:largeHeap="true"
+        android:hardwareAccelerated="true"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"

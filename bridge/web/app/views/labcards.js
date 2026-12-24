@@ -30,7 +30,8 @@ export function renderCards(body, { editor, find, loading }) {
     if (!e.isIntersecting) return;
     near.unobserve(e.target);
     const c = e.target.cardShown;
-    const pic = cardImage({ name: c.name, set: c.card?.set, art: c.card?.art, typeLine: c.card ? typeLine(c.card) : '' });
+    const pic = cardImage({ name: c.name, set: c.card?.set, art: c.card?.art, typeLine: c.card ? typeLine(c.card) : '' },
+      { version: document.documentElement.classList.contains('android') ? 'small' : 'normal' });
     pic.dataset.tapPreview = '';
     pic.tabIndex = 0;   // the keyboard shows a card big too
     if (c.card?.set) { pic.dataset.set = c.card.set; if (c.card.art) pic.dataset.art = c.card.art; }

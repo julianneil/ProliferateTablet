@@ -4,4 +4,5 @@
     <string name="unpacking">Getting the card database ready (first start after an install or update)…</string>
     <string name="loading">Starting Proliferate…</string>
     <string name="start_failed">Proliferate could not start: %1$s</string>
+    <string name="renderer_lost">The display stopped. Tap here to reopen Proliferate.</string>
 </resources>

@@ -118,10 +118,7 @@ final class Engine {
             System.setProperty("java.io.tmpdir", ctx.getCacheDir().getAbsolutePath());
             data.mkdirs();
             // 2. the card database and the web app (first start and after an update)
-            if (Unpacker.needed(ctx)) {
-                set(State.UNPACKING, "0");
-                Unpacker.unpack(ctx, pct -> set(State.UNPACKING, String.valueOf(pct)));
-            }
+            Unpacker.update(ctx, pct -> set(State.UNPACKING, String.valueOf(pct)));
             Unpacker.seedDecks(ctx, new File(user, "decks"));
             // 3. Forge without Swing; Quit closes the window (plan A1, A7)
             Platform.setForgeGui(() -> new ForgeHeadlessGui(forge.getAbsolutePath() + File.separator));
@@ -161,7 +158,8 @@ final class Engine {
             logMemory();
         } catch (Throwable e) {
             Log.e(TAG, "Engine start failed", e);
-            if (port < 0) set(State.FAILED, String.valueOf(e));
+            // The HTTP server can be ready while Forge is still loading.
+            set(State.FAILED, String.valueOf(e));
         }
     }
 

@@ -30,6 +30,10 @@ export default async ({ eq, page }) => {
       eq(`${where}: a token with no printing at all neither`, [await pic({ name: 'Soldier', token: true }), asked.length], [null, 0]);
     }
     const { imageUrl } = await page('common/images.js');
+    KNOWN['/cards/named?exact=Sample'] = card('Sample', { image_uris: { normal: 'https://pics/full', small: 'https://pics/thumb' } });
+    eq('Lab thumbnails use small art', await imageUrl({ name: 'Sample' }, 'small'), 'https://pics/thumb');
+    eq('inspection keeps full art', await imageUrl({ name: 'Sample' }), 'https://pics/full');
+    eq('a missing thumbnail falls back to normal', await imageUrl({ name: 'Soldier' }, 'small'), 'https://pics/Soldier');
     eq('commander pictures (the art alone)', await imageUrl({ name: 'A-Dokuchi Silencer' }, 'art_crop'), 'https://crop/Dokuchi Silencer');
   } finally { for (const k in was) if (was[k]) Object.defineProperty(globalThis, k, was[k]); else delete globalThis[k]; }
 };

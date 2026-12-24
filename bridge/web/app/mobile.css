@@ -1092,3 +1092,7 @@ html.phone.landscape[data-route="play"]:not(.in-game) .m-appbar { display: none;
 html.phone.landscape[data-route="play"]:not(.in-game) .main { grid-row: 1 / -1; }
 html.phone.landscape[data-route="play"] .page-head .back-btn { display: inline-flex; }
 html.phone.landscape[data-route="play"] .page-head h1 { display: block; font-size: 20px; }
+
+/* Keep the home emblem still on Android. The five looping effects otherwise keep
+   the renderer drawing frames even when the player has left the tablet idle. */
+html.android.touch .hero-emblem :is(.ring, .orbit, .emblem) { animation: none; }
