@@ -14,3 +14,12 @@ Accepted:
 
 Unknown card names are listed with suggestions (nothing is guessed silently). Check all decks here with:
     java bridge\Launcher.java check-my-decks
+
+Included Commander lists:
+  - example-mutant-menace.txt: the original Mutant Menace example.
+  - Scion of the Ur-Dragon - B3.txt: five-color dragon toolbox and graveyard recursion.
+  - Gishath Dino Ramp - B3.txt: Naya dinosaur ramp and combat.
+
+The two B3 lists have 100 cards including their commander and three Game Changers each.
+They passed Commander legality and estimated Bracket 3 checks in the app, with no AI-skip warnings.
+Brackets describe intended gameplay, not a guarantee of identical power at every table.

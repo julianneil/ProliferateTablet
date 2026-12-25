@@ -1,0 +1,117 @@
+// Scion of the Ur-Dragon: Bracket 3 dragon toolbox and graveyard recursion.
+// Game Changers: Demonic Tutor, Rhystic Study, Teferi's Protection.
+// No intentional infinite combos, extra turns or mass land denial.
+Commander
+1 Scion of the Ur-Dragon
+
+Deck
+// Dragons
+1 Atarka, World Render
+1 Balefire Dragon
+1 Bladewing the Risen
+1 Dragon Mage
+1 Dragonlord Atarka
+1 Dragonlord Dromoka
+1 Dragonlord Kolaghan
+1 Dragonlord Ojutai
+1 Dragonlord Silumgar
+1 Drakuseth, Maw of Flames
+1 Dromoka, the Eternal
+1 Goldspan Dragon
+1 Junji, the Midnight Sky
+1 Karrthus, Tyrant of Jund
+1 Klauth, Unrivaled Ancient
+1 Kokusho, the Evening Star
+1 Lathliss, Dragon Queen
+1 Miirym, Sentinel Wyrm
+1 Old Gnawbone
+1 Scourge of the Throne
+1 Scourge of Valkas
+1 Silumgar, the Drifting Death
+1 Terror of the Peaks
+1 The Ur-Dragon
+1 Utvara Hellkite
+
+// Ramp
+1 Arcane Signet
+1 Birds of Paradise
+1 Cultivate
+1 Farseek
+1 Fellwar Stone
+1 Kodama's Reach
+1 Nature's Lore
+1 Orb of Dragonkind
+1 Rampant Growth
+1 Skyshroud Claim
+1 Sol Ring
+1 Three Visits
+
+// Draw
+1 Garruk's Uprising
+1 Guardian Project
+1 Kindred Discovery
+1 Rhystic Study
+1 Temur Ascendancy
+
+// Recursion
+1 Animate Dead
+1 Living Death
+1 Necromancy
+1 Haunting Voyage
+1 Reanimate
+1 Victimize
+
+// Interaction and tutor
+1 Anguished Unmaking
+1 Assassin's Trophy
+1 Generous Gift
+1 Counterspell
+1 Crux of Fate
+1 Demonic Tutor
+1 Path to Exile
+1 Arcane Denial
+1 Swords to Plowshares
+
+// Haste, damage and protection
+1 Dragon Tempest
+1 Heroic Intervention
+1 Rhythm of the Wild
+1 Sneak Attack
+1 Teferi's Protection
+
+// Lands: 37
+1 Arid Mesa
+1 Blood Crypt
+1 Breeding Pool
+1 Cavern of Souls
+1 City of Brass
+1 Command Tower
+1 Exotic Orchard
+1 Godless Shrine
+1 Hallowed Fountain
+1 Haven of the Spirit Dragon
+1 Indatha Triome
+1 Mana Confluence
+1 Misty Rainforest
+1 Overgrown Tomb
+1 Path of Ancestry
+1 Raugrin Triome
+1 Reflecting Pool
+1 Sacred Foundry
+1 Secluded Courtyard
+1 Spara's Headquarters
+1 Steam Vents
+1 Stomping Ground
+1 Temple Garden
+1 Unclaimed Territory
+1 Watery Grave
+1 Windswept Heath
+1 Wooded Foothills
+1 Xander's Lounge
+1 Ziatora's Proving Ground
+1 Verdant Catacombs
+3 Forest
+1 Island
+1 Mountain
+1 Plains
+1 Swamp
