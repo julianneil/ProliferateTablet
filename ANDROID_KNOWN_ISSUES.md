@@ -18,6 +18,14 @@ Edit `engine/patches`, not only the ignored `engine/forge` checkout. Setup reapp
 
 ## Performance still needs optimization
 
+The commander-canvas leak is now identified and fixed: completed effects retained their full-screen canvases through a long-lived abort listener. Twelve controlled entrances added 811,500 KiB graphics on the old build, while the fixed build released memory. Final installed cleanup checks found zero full-screen GPU shared images after natural completion, skip and abort. Caption and stack caches reduce redundant layout work without changing effect resolution or auto-fit rules. See ANDROID_OPTIMIZATION_REPORT.md for workload differences and exact measurements.
+
+An optimized natural match now passed through turn 39 and ended on turn 40. Sampled peak app PSS was 938,709 KiB and graphics 421,844 KiB, substantially below the earlier observed peaks, but the games had different outcomes and sampling was not continuous. Native frame jank remains high: 303 of 335 counted frames marked janky over the late 10.456-second window (90.45%). Long-term consecutive-game retention and sustained presented FPS remain unverified.
+
+Auto-fit remains unchanged in purpose. Crowded landscape panels and hand/control clipping were checked, and touch-expanded stack details/complete caption Log entries were verified. Compact cards and older captions still summarize or truncate visually; full details remain available through inspection, expansion or Log. This is not a guarantee of zero visual truncation in every format, orientation or crowded board.
+
+The following historical numbers are from before that graphics/layout follow-up, not its current memory footprint.
+
 - First failed match reached about 1.30 GB app PSS, including approximately 880 MB graphics. This is a measurement, not proof of a leak.
 - Corrected match also grew: the 16:16 app snapshot was 1,511,623 KiB PSS, including 1,101,964 KiB graphics, plus 259,773 KiB PSS in the explicitly associated renderer. Fixing the P/T crash did not fix graphics pressure.
 - Later sampled app peak: 1,940,714 KiB PSS, graphics 1,472,008 KiB. Five seconds after returning Home: PSS 783,600 KiB, graphics 346,260 KiB. Release occurred, but the post-game snapshot remained above the initial idle baseline; longer equivalent-state retention runs are needed.

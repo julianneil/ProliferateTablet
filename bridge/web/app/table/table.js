@@ -3458,12 +3458,19 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
    * their whole text when the list has room for it, else up to 6 lines, 4, then the CSS clamp (the list scrolls). A
    * text still clamped has its full text as the tooltip.
    */
+  let stackFit = null;
+  document.fonts?.addEventListener('loadingdone', () => { stackFit = null; fitStackText(); }, { signal });
   function fitStackText() {
     const list = $('.tw-stack-list');
     const ps = list && list.clientHeight ? [...list.querySelectorAll('.tw-sitem-txt > p')] : [];
-    if (!ps.length) return;
+    if (!ps.length) { stackFit = null; return; }
     // the item that resolves next keeps its whole text longest (the list scrolls; the first item is in view)
     const top = list.querySelector('.tw-sitem.tw-top-item > .tw-sitem-txt > p');
+    const measure = () => JSON.stringify([list.clientWidth, list.clientHeight, list.scrollHeight, ...ps.map(p => [
+      p.textContent, p.clientWidth, p.closest('.tw-sitem').offsetHeight, p.closest('.tw-sitem').firstElementChild.offsetHeight, getComputedStyle(p).font,
+    ])]);
+    const key = measure();
+    if (stackFit?.key === key && stackFit.top === top && ps.length === stackFit.ps.length && ps.every((p, i) => p === stackFit.ps[i])) return;
     const fits = () => list.scrollHeight <= list.clientHeight + 1;
     const set = (t, o) => { for (const p of ps) p.style.webkitLineClamp = p === top ? t : o; };
     set('none', 'none');
@@ -3475,6 +3482,7 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       for (const n of ['8', '6', '5', '4']) { if (item.offsetHeight <= list.clientHeight * 0.48) break; set(n, ''); }
     }
     for (const p of ps) { if (p.scrollHeight > p.clientHeight + 1) p.title = p.textContent; else p.removeAttribute('title'); }
+    stackFit = { key: measure(), ps, top };
   }
 
   // ---------------------------------------------------------------- arrows

@@ -609,12 +609,18 @@ export function playEntrance(host, card, opts = {}) {
   }
 
   // ---- run
-  let raf = 0, t0 = 0, resolveDone, finished = false;
+  let raf = 0, t0 = 0, resolveDone, finished = false, startTimer = 0;
   const done = new Promise(r => { resolveDone = r; });
   function finish() {
     if (finished) return;
     finished = true;
     cancelAnimationFrame(raf);
+    clearTimeout(startTimer);
+    opts.signal?.removeEventListener('abort', finish);
+    img.onload = img.onerror = null;
+    img.removeAttribute('src');
+    // Detached canvases otherwise keep their GPU backing stores until collection.
+    back.width = back.height = front.width = front.height = 0;
     layer.remove();
     resolveDone();
   }
@@ -650,7 +656,7 @@ export function playEntrance(host, card, opts = {}) {
     raf = requestAnimationFrame(tick);
   };
   const showImg = url => {
-    if (!url) return false;
+    if (finished || !url) return false;
     let big = largeUrl(url);
     img.onload = () => { face.classList.add('tw-cfx-has-img'); start(); };
     img.onerror = () => { if (big !== url) { big = url; img.src = url; } else start(); };   // no large picture: the normal one
@@ -661,7 +667,8 @@ export function playEntrance(host, card, opts = {}) {
   if (!(known && showImg(known))) {
     imageUrl(card).then(u => { if (!showImg(u)) start(); }, start);
   }
-  setTimeout(start, opts.freeze != null ? 2500 : 650);
+  startTimer = setTimeout(start, opts.freeze != null ? 2500 : 650);
+  if (opts.signal?.aborted) finish();
   return { done, skip, layer };
 }
 

@@ -1,5 +1,5 @@
 // the warning under "Put your commander into the command zone?" (table/dialogs.js commanderWarning)
-export default async ({ eq, page }) => {
+export default async ({ eq, page, root }) => {
   const { commanderWarning } = await page('table/dialogs.js');
   const G = 'It stays in your graveyard and ', E = 'It stays in exile and ', T = ' (no commander tax).', NEVER = ' This question is never answered for you.';
   const BACK = 'Choose carefully: No leaves it where it can still come back.' + NEVER, CAST = 'Choose carefully: it can still be cast from there.' + NEVER;
@@ -33,4 +33,22 @@ export default async ({ eq, page }) => {
     [undefined, { tax: 2, taxLife: 2 }, `${K} went back to your command zone. Casting it again costs 2 life more`],
     [undefined, { tax: 0 }, `${K} went back to your command zone`], [undefined, undefined, `${K} went back to your command zone`],
   ]) eq('home: ' + want, commanderHomeText(K, why, cm), want);
+
+  const fs = await import('node:fs'), path = await import('node:path');
+  const source = fs.readFileSync(path.join(root, 'bridge/web/app/table/commander-fx.js'), 'utf8');
+  const finish = source.slice(source.indexOf('  function finish() {'), source.indexOf('  function skip() {'));
+  const back = { width: 1920, height: 1200 }, front = { ...back };
+  let removed = 0, resolved = 0, detached = 0, cleared = 0, cancelled = 0;
+  const img = { onload() {}, onerror() {}, removeAttribute(name) { if (name === 'src') removed++; } };
+  const signal = new EventTarget();
+  const run = new Function('opts', 'back', 'front', 'img', 'layer', 'resolveDone', 'clearTimeout', 'cancelAnimationFrame',
+    `let finished = false, raf = 7, startTimer = 9; ${finish} return finish;`)(
+    { signal }, back, front, img, { remove() { removed++; } }, () => resolved++,
+    id => { if (id === 9) cleared++; }, id => { if (id === 7) cancelled++; });
+  signal.addEventListener('abort', run);
+  const remove = signal.removeEventListener.bind(signal);
+  signal.removeEventListener = (...args) => { detached++; remove(...args); };
+  run(); run(); signal.dispatchEvent(new Event('abort'));
+  eq('finished entrance releases both full-screen canvas buffers', [back.width, back.height, front.width, front.height], [0, 0, 0, 0]);
+  eq('finished entrance removes its retaining listener and pending work once', [detached, resolved, removed, cleared, cancelled, img.onload, img.onerror], [1, 1, 2, 1, 1, null, null]);
 };

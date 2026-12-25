@@ -27,7 +27,7 @@ export function createWatch(ctx, { root, signal, send, exit, addLog }) {
     l.setAttribute('data-tw-watch', '');
     document.head.append(l);
   }
-  let on = false, paused = false, localUntil = 0, bar = null, capBox = null, left = false;
+  let on = false, paused = false, localUntil = 0, bar = null, capBox = null, left = false, capHtml = '';
   let changed = () => {};   // R19 pause: the top bar's group (pace.js) redraws when Pause / speed change
   const caps = [];   // newest first: {html, why, kind}
 
@@ -35,6 +35,7 @@ export function createWatch(ctx, { root, signal, send, exit, addLog }) {
   function build() {
     const actions = $('.tw-actions');
     capBox = el('div', 'tw-wcap');
+    capHtml = '';
     capBox.setAttribute('role', 'status'); capBox.setAttribute('aria-live', 'polite');
     bar = el('div', 'tw-watchbar');
     // R19 pause: Pause / Play and Slow / Normal / Fast are in the top bar now (pace.js)
@@ -75,9 +76,12 @@ export function createWatch(ctx, { root, signal, send, exit, addLog }) {
   function drawCaps() {
     if (!capBox) return;
     const who = esc(ctx.me || 'The AI');
-    capBox.innerHTML = `<div class="tw-wcap-h">${icon('eye')}<span>Watching <b>${who}</b></span></div>`   // R19 pause: "Paused" is the table's chip
+    const html = `<div class="tw-wcap-h">${icon('eye')}<span>Watching <b>${who}</b></span></div>`   // R19 pause: "Paused" is the table's chip
       + (caps.length ? caps.map((c, i) => `<div class="tw-wcap-line${i ? ' tw-wcap-old' : ''}" title="${esc(c.plain || '')}"><span class="tw-wcap-t"><span class="tw-chip">${esc(KIND[c.kind] || 'Does')}</span> ${c.html}</span>${c.why ? `<small>${esc(c.why)}</small>` : ''}</div>`).join('')
         : '<div class="tw-wcap-line tw-wcap-old"><span class="tw-wcap-t">Shuffling up… the AI decides on its opening hand first.</span></div>');
+    if (html === capHtml) return;
+    capHtml = html;
+    capBox.innerHTML = html;
     fitCaps();
   }
   // R18 finish: when the panel is short (720p) the reason line was cut off: the older caption goes first, then the newest
