@@ -35,8 +35,20 @@ The following historical numbers are from before that graphics/layout follow-up,
 - Recorded thermal status was 0 (no throttling indication), battery temperature 26.9 C while USB-connected at 100%. This is not a battery-drain test.
 - sameTriggersBig passes its assertions but logs AI evaluation timeouts; a passed test does not establish acceptable responsiveness.
 
+## Human playtest follow-up
+
+A complete human-controlled Scion Commander game now finished normally on turn 37. The monitored window still marked 76.25% of 8,379 native counted frames as janky; app PSS peaked at 952.75 MiB, graphics at 449.16 MiB and combined app/renderer PSS at about 1.20 GiB. No captured game error, JavaScript exception, fatal exception, ANR or OOM signature. Neither AI/rendering attribution nor a smooth-gameplay target is established.
+
+The two reported touch issues are fixed and have focused device verification: complete card rules scroll in the touch preview and Details preserve their reading position, while the human's lands in the full-size touch layout occupy stable non-overlapping slots and scroll sideways inside their own zone when crowded. The mouse layout, compact phone stacks, engine rules and AI are unchanged. Two isolated on-device board replays passed; a full natural game on this latest APK remains to be tested. See ANDROID_TEST_RESULTS.md for the APK hash and exact verification.
+
+Additional observations to investigate separately:
+
+- Undo snapshots were paused after taking 563 ms with one battlefield card early in the human match.
+- Freyalise and Killian used default AI confirmation methods. These were nonfatal warnings, not confirmed incorrect plays.
+- Necromancy appeared in "Playable now" but the user reported no usable target/effect. Casting the enchantment does not itself target; its battlefield-entry trigger targets a creature card in a graveyard. The recorded state samples lack the relevant graveyard/decision history, so the specific cause is unconfirmed. No engine or playability-indicator change was made for this third report.
+
 ## Outstanding physical coverage
 
-Native file selection/import/save/export now passed, along with fresh-match Keep, land play, End turn and cleanup-discard touches. A complete human-played match, exhaustive mana/target/blocking gestures, long-term multi-match retention and minimum-API hardware need separate verification. Default online mode remains off; multiplayer is intentionally not enabled or tested.
+Native file selection/import/save/export now passed, along with fresh-match Keep, land play, End turn, cleanup-discard touches and one complete human-played match. Exhaustive mana/target/blocking gestures, long-term multi-match retention and minimum-API hardware need separate verification. Default online mode remains off; multiplayer is intentionally not enabled or tested.
 
 DEX reference scanning flagged 102 reference groups at API 33 and 112 at API 26, including packaged desktop code. A reference is not proof that the Android entry path calls it. Exercise remaining Android paths and inspect reachable references before claiming minimum-API compatibility; do not remove shared desktop functionality merely to silence the scan.

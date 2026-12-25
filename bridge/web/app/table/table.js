@@ -492,12 +492,12 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
       activate(e, ev);
     });
   };
-  // 0.3.3 (hunt): on the phone a row whose cards don't fit could not be scrolled: its cards take no browser pan
+  // A touch row whose cards don't fit cannot use browser pan: its cards take no browser pan
   // (touch-action none: a finger drags them, or the aim arrow). As in the hand, a sideways swipe scrolls the row and a move
   // that goes up at all stays a drag; so does one from the arrow's own card, or at the row's end (the next opponent).
   root.addEventListener('pointerdown', ev => {
     arrows.panning = false;
-    const row = ctx.phone?.active && ev.pointerType !== 'mouse' && ev.isPrimary ? ev.target.closest?.('.tw-row.tw-p2-rscroll') : null;
+    const row = root.classList.contains('tw-touch') && ev.pointerType !== 'mouse' && ev.isPrimary ? ev.target.closest?.('.tw-row.tw-p2-rscroll') : null;
     if (!row || arrows.aimState?.source?.contains?.(ev.target)) return;
     const x = ev.clientX, y = ev.clientY, left = row.scrollLeft;
     const move = mv => {
@@ -2840,6 +2840,13 @@ export function mountTable(container, { ws, onExit, remote } = {}) {
     }
     for (const [r, total, count, avail] of jobs) {
       const gap = 6;
+      if (!small && root.classList.contains('tw-touch') && r.dataset.row === 'land' && r.closest('.tw-myfield')) {
+        const scroll = count * r._cw * CH + gap * Math.max(0, count - 1) > avail + 0.5;
+        r.classList.toggle('tw-p2-rscroll', scroll);
+        r.classList.remove('tw-squeezed');
+        if (r._ov !== '0px') { r._ov = '0px'; r.style.setProperty('--ov', '0px'); }
+        continue;
+      }
       // 2026-12-18 (QA: crowded opponents' rows spilled past their panel, over the next player's commander box): on a
       // desktop an opponent's row that does not fit even at the most overlap (82%, below) is "tight": every card shows
       // the same strip (a tapped card's extra width goes under the next card, table.css .tw-tight) and, only if that is

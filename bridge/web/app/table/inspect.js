@@ -16,6 +16,7 @@ export function createInspector(ctx) {
   const pin = root.querySelector('.tw-pin');
   const viewer = root.querySelector('.tw-viewer');
   let timer = 0, hovered = null, pinnedId = null;
+  let pinKey = '';
   let touchPrev = false, lpTimer = 0, lpUpAt = 0;   // R21 mtable: the long-press preview (it stays until the next tap)
   const oracle = new Map();          // name -> lookup answer (or pending promise)
 
@@ -291,6 +292,8 @@ export function createInspector(ctx) {
   // ---------------------------------------------------------------- tier 2: pinned panel
   function openPin(c) {
     if (!c) return;
+    const same = !pin.hidden && pinnedId === c.id;
+    const scroll = same ? pin.querySelector('.tw-pin-body').scrollTop : 0;
     pinnedId = c.id;
     fetchOracle(c, () => { if (pinnedId === c.id) openPin(ctx.findCard(c.id) || c); });
     if (!cachedUrl(c)) imageUrl(c).then(u => { if (u && cachedUrl(c) && pinnedId === c.id) openPin(ctx.findCard(c.id) || c); });   // R29: no picture (face-down, hidden): resolves null at once; re-opening looped forever
@@ -303,7 +306,7 @@ export function createInspector(ctx) {
     // R30 (p3): the cost is drawn as pips in front of the label: the label does not say "{1}{U}{B}:" again
     const optLabel = o => ctx.decision?.kind === 'target' ? 'Choose as the target' : esc(String(o.ability && o.kindOf === 'ability' ? o.ability : shortLabel(o.label).replace(` (${o.cost})`, '')).replace(/^\s*(?:\{[^}]+\}\s*,?\s*)+:\s*/, ''));
     const yielded = ctx.settings.stops.yieldTo.includes(c.name);
-    pin.innerHTML = `<button class="tw-x" title="Close (Esc)">${icon('close')}</button>
+    const html = `<button class="tw-x" title="Close (Esc)">${icon('close')}</button>
       <div class="tw-pin-img">${imgHtml(c, true) || `<div class="tw-prev-frame">${esc(c.name)}</div>`}</div>
       <div class="tw-pin-body">${detailsHtml(c, true)}
         ${opts.length ? `<h4>Available now</h4><div class="tw-pin-opts">${opts.map(o => `<button data-oid="${o.id}" class="${o.affordable === false ? 'tw-unaff' : ''}">${priceHtml(o)}<span>${optLabel(o)}${[extraWords(o, optLabel(o)), grantWords(o), taxWords(o)].filter(Boolean).map(t => ` <i class="tw-dim">${esc(t)}</i>`).join('')}</span>${o.affordable === false ? `<i>${esc(whyCant(o, opts))}</i>` : ''}</button>`).join('')}</div>` : ''}
@@ -311,6 +314,10 @@ export function createInspector(ctx) {
         ${!mine && c.name ? `<h4>Stops</h4><label class="tw-check"><input type="checkbox" class="tw-yield" ${yielded ? 'checked' : ''}> Always let ${esc(c.name)} resolve <i class="tw-dim">(in this game; still stops if it targets you)</i></label>` : ''}
         ${ctx.holdUp ? ctx.holdUp.detailsHtml(c, esc) : ''}
       </div>`;
+    const key = html + JSON.stringify(related);
+    if (same && pinKey === key) return;
+    pinKey = key;
+    pin.innerHTML = html;
     ctx.holdUp?.bindDetails(pin, c);   // R26 mana: "Keep mana open for <card>" (a card in your hand)
     const relBox = pin.querySelector('.tw-pin-rel');
     for (const t of related) relBox.append(ctx.cards.copy(t));
@@ -324,7 +331,8 @@ export function createInspector(ctx) {
     const y = pin.querySelector('.tw-yield');
     if (y) y.onchange = () => ctx.setYield(c.name, y.checked);
     pin.hidden = false;
-    pin.classList.remove('tw-in'); void pin.offsetWidth; pin.classList.add('tw-in');
+    pin.querySelector('.tw-pin-body').scrollTop = scroll;
+    if (!same) { pin.classList.remove('tw-in'); void pin.offsetWidth; pin.classList.add('tw-in'); }
   }
   function closePin() { pin.hidden = true; pinnedId = null; }
   // R8 (owner): the panel closes with a left click anywhere outside it, a right-click anywhere (cards switch or

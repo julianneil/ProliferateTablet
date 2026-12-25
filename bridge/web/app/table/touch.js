@@ -12,7 +12,7 @@
 // A lifted card never plays from a stray touch: a tap anywhere else only puts it back (the tap itself does nothing
 // more, except on another card of your hand, which lifts that one instead).
 
-import { el, esc, icon, manaPips, priceHtml, shortLabel, taxWords, extraWords, manaIn, cleanForge } from './util.js';
+import { el, esc, icon, manaPips, priceHtml, shortLabel, taxWords, extraWords, manaIn, cleanForge, richText, readableTypes } from './util.js';
 import { grantWords, whyCant, cardWhy, rowWhy, onlyNote } from './casting.js';
 import { cachedUrl, imageUrl, largeUrl } from './images.js';
 
@@ -144,6 +144,9 @@ export function createTouch(ctx, { root, signal }) {
   function fill() {
     if (!lifted) return;
     const d = ctx.decision, id = lifted.id;
+    const same = sheet.dataset.cid === String(id);
+    const textScroll = same ? sheet.querySelector('.tw-lift-text')?.scrollTop || 0 : 0;
+    const sideScroll = same ? sheet.querySelector('.tw-lift-side')?.scrollTop || 0 : 0;
     const c = ctx.findCard(id) || lifted.e._card;
     const real = realOpts(d, id);
     const zone = zoneOf(lifted.e);
@@ -151,7 +154,11 @@ export function createTouch(ctx, { root, signal }) {
     const why = lifted.e.dataset.why || lifted.e.closest('.tw-pz-item')?.dataset.why
       || (real.length && real.every(o => o.affordable === false) ? (cardWhy(real) || 'Not enough mana') : '');
     const url = cachedUrl(c);
-    if (!url && c.name) imageUrl(c).then(u => { if (u && lifted?.id === id) { fill(); place(); } });
+    if (!url && c.name) imageUrl(c).then(u => {
+      if (!u || lifted?.id !== id) return;
+      const current = ctx.findCard(id) || lifted.e._card;
+      if (current?.name === c.name) sheet.querySelector('.tw-lift-img').innerHTML = `<img src="${esc(largeUrl(u))}" alt="${esc(c.name || '')}" draggable="false">`;
+    });
     const text = ctx.inspect?.textFor ? ctx.inspect.textFor(c) : (c.text || '');
     const img = url ? `<img src="${esc(largeUrl(url))}" alt="${esc(c.name || '')}" draggable="false">`
       : `<div class="tw-lift-frame"><b>${esc(c.name || 'Face-down card')}</b>${manaPips(c.manaCost || '')}<i>${esc(ctx.cards.typeLine(c))}</i><p>${esc(text).slice(0, 400)}</p></div>`;
@@ -182,10 +189,15 @@ export function createTouch(ctx, { root, signal }) {
     sheet.setAttribute('aria-label', c.name || 'Card');
     sheet.innerHTML = `<div class="tw-lift-img" role="button" tabindex="-1" aria-label="${esc(c.name || 'Card')}">${img}</div>`
       + `<div class="tw-lift-side">${why ? `<div class="tw-lift-why">${icon('warn')}<span>${esc(why)}</span></div>` : ''}${hint}`
+      + `${text ? `<div class="tw-lift-text">${richText(readableTypes(text))}</div>` : ''}`
       + `${btns ? `<div class="tw-lift-acts">${btns}</div>` : ''}`
       + `<div class="tw-lift-row">${canHold ? `<button type="button" class="tw-lift-hold${held ? ' tw-on' : ''}" aria-pressed="${held}">${icon(held ? 'check' : 'hold')}<span>${held ? 'Mana saved for it' : 'Save mana for it'}</span></button>` : ''}`
       + `<button type="button" class="tw-lift-more">${icon('eye')}<span>Details</span></button>`
       + `<button type="button" class="tw-lift-x" aria-label="Put it back">${icon('close')}<span>Back</span></button></div></div>`;
+    sheet.dataset.cid = String(id);
+    const rules = sheet.querySelector('.tw-lift-text');
+    if (rules) rules.scrollTop = textScroll;
+    sheet.querySelector('.tw-lift-side').scrollTop = sideScroll;
     // a quick second touch landing where a button has just appeared (a double tap meant for the card under it) does nothing
     const fresh = () => performance.now() - openedAt < 350;
     sheet.querySelectorAll('.tw-lift-act').forEach(b => b.onclick = ev => { ev.stopPropagation(); if (fresh()) return; const o = real[Number(b.dataset.i)]; if (o) play(o); });
