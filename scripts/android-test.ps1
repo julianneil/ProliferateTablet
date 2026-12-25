@@ -11,7 +11,8 @@ try {
         'triggerIdsTwoGames','concedeEndsGame','sameTriggersBig','squirrelTriggers',
         'swarmTriggers','legendWhichToken','xTargetSpells','blocksWindow','zonesCommander',
         'replacementCounters','multiBlock','playOpponentsExile','concedeMidStackFour',
-        'chainAbility','chainTax','chainXSpell','chainUndo','memoryUndoCap'
+        'chainAbility','chainTax','chainXSpell','chainUndo','memoryUndoCap',
+        'bignumTempBoost','bignumGrowth','bignumOrdinary','bignumMath'
     )
     $original = $env:JAVA_TOOL_OPTIONS
     try {

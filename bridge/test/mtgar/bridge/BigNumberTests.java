@@ -60,7 +60,7 @@ final class BigNumberTests {
         {"bignumAttack", "always"}, {"bignumDouble", "always"}, {"bignumGrowth", "always"}, {"bignumBeacon", "always"},
         {"bignumLifelink", "always"}, {"bignumInfect", "always"}, {"bignumDrain", "always"}, {"bignumExact", "always"},
         {"bignumPayLife", "always"}, {"bignumBlock", "always"}, {"bignumLethal", "always"}, {"bignumSweepSmall", "always"}, {"bignumBomb", "always"}, {"bignumFlamecaller", "always"}, {"bignumAllyBomb", "always"}, {"bignumLethalMany", "always"}, {"bignumXChoice", "always"}, {"bignumFlamecallerSearch", "always"},
-        {"bignumOrdinary", "always"}, {"bignumMath", "always"}, {"bignumSeed", "named"},
+        {"bignumOrdinary", "always"}, {"bignumMath", "always"}, {"bignumTempBoost", "always"}, {"bignumSeed", "named"},
     };
 
     static void run(String name) throws Exception {
@@ -85,6 +85,7 @@ final class BigNumberTests {
             case "bignumFlamecallerSearch" -> flamecallerSearch();
             case "bignumOrdinary" -> ordinary();
             case "bignumMath" -> math();
+            case "bignumTempBoost" -> tempBoost();
             case "bignumSeed" -> seed();
             default -> throw new IllegalArgumentException("no such test " + name);
         }
@@ -533,6 +534,24 @@ final class BigNumberTests {
         check(card(seen[0], "You", "Kalonian Hydra").get("power").getAsInt() == 8, "the Hydra is 8/8");
         check(card(seen[0], "You", "Ajani's Pridemate").get("power").getAsInt() == 3, "Pridemate grew once");
         wentOn(r);
+    }
+
+    static void tempBoost() {
+        forge.game.card.Card c = new forge.game.card.Card(1, null);
+        check(c.getTempPowerBoost() == 0 && c.getTempToughnessBoost() == 0, "empty temporary boosts");
+        c.addPTBoost(4, 4, 1L, 0L);
+        check(c.getTempPowerBoost() == 4 && c.getTempToughnessBoost() == 4, "landfall-style +4/+4");
+        c.addPTBoost(-2, 3, 2L, 0L);
+        check(c.getTempPowerBoost() == 2 && c.getTempToughnessBoost() == 7, "mixed temporary boosts");
+        c.removePTBoost(1L, 0L);
+        check(c.getTempPowerBoost() == -2 && c.getTempToughnessBoost() == 3, "removed temporary boost");
+        c.addPTBoost(Integer.MAX_VALUE, Integer.MAX_VALUE, 3L, 0L);
+        c.addPTBoost(Integer.MAX_VALUE, Integer.MAX_VALUE, 4L, 0L);
+        check(c.getTempPowerBoost() == LIMIT && c.getTempToughnessBoost() == LIMIT, "long sums clamp without int overflow");
+        c.getPTBoostTable().clear();
+        c.addPTBoost(Integer.MIN_VALUE, Integer.MIN_VALUE, 5L, 0L);
+        c.addPTBoost(Integer.MIN_VALUE, Integer.MIN_VALUE, 6L, 0L);
+        check(c.getTempPowerBoost() == -LIMIT && c.getTempToughnessBoost() == -LIMIT, "negative long sums clamp without int overflow");
     }
 
     static void math() throws Exception {
